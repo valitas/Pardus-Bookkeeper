@@ -1,29 +1,26 @@
 // This is a content script.  It runs on building_trade.php.
 
+"use strict";
+
 //Global variables.
-var universe, configured, userloc, buildingKey, time, pageData;
+var universe, userloc, buildingKey, time, pageData;
 
 configure();
 
 // End of content script execution.
 
 function configure() {
-    var script;
-    if (!configured) {
-        universe = Universe.fromDocument(document);
-        window.addEventListener("message", onGameMessage);
-        var script = document.createElement("script");
-        script.src = chrome.runtime.getURL("inject/buildingtrade.js");
-        (document.head || document.documentElement).appendChild(script);
-        configured = true;
-    }
+    universe = Universe.fromDocument(document);
+    window.addEventListener("message", onGameMessage);
+    const script = document.createElement("script");
+    script.src = chrome.runtime.getURL("inject/buildingtrade.js");
+    document.head.appendChild(script);
 }
 
 // Arrival of a message means the page contents were updated.  The
 // message contains the value of our variables, too.
 function onGameMessage(event) {
-    var data = event.data;
-
+    const data = event.data;
     if (!data || data.pardus_bookkeeper != 1) {
         return;
     }
@@ -47,44 +44,50 @@ function onGameMessage(event) {
 }
 
 function addKeyPress(data) {
-    let Options = data["BookkeeperOptions"];
+    const options = data["BookkeeperOptions"];
+    if (!options || !options["enableAutoKey"]) {
+        return;
+    }
     if (
-        !Options ||
-        !Options["enableAutoKey"] ||
         document
             .getElementsByTagName("h1")[0]
             .firstElementChild.src.indexOf("Trading Outpost") !== -1
-    )
-        return; //Trade outpost screws this up somehow
-    window.addEventListener("keypress", clickAuto.bind(this, Options));
+    ) {
+        // Trade outpost screws this up somehow?
+        return;
+    }
+    window.addEventListener("keypress", clickAuto.bind(this, options));
 }
 
-function clickAuto(Options, evt) {
-    if (evt.keyCode === Options["autoKey"]) {
+function clickAuto(options, evt) {
+    if (evt.keyCode === options["autoKey"]) {
         document.getElementById("quickButtonSellAndBuy").click();
     }
 }
 
 function onBuildingData(data) {
-    var building;
-
     if (data[buildingKey]) {
         // Building is tracked.
-        building = Building.createFromStorage(buildingKey, data[buildingKey]);
+        const building = Building.createFromStorage(
+            buildingKey,
+            data[buildingKey],
+        );
         if (building.typeId == 17) {
             buildMODOM(building);
         }
         updateBuilding({}, building);
         addButton("Untrack", onTrackButtonClick);
-    } else addButton("Track", onTrackButtonClick);
+    } else {
+        addButton("Track", onTrackButtonClick);
+    }
 }
 
 function addButton(name, listener) {
-    var transferButton = findTransferButton();
+    const transferButton = findTransferButton();
 
     //Adds button below the quickbuttons.
     //Initially there were two, I decided a single track/untrack button was more elegant.
-    var new_button = document.createElement("input");
+    const new_button = document.createElement("input");
     new_button.id = "bookkeeper-track";
     new_button.setAttribute(
         "style",
@@ -101,12 +104,12 @@ function addButton(name, listener) {
 // Function finds the transfer button since Pardus sadly gave it neither ID nor
 // name, so we have to check all input elements for the value '<- Transfer ->'
 function findTransferButton() {
-    var inputs, i, end, input;
-    inputs = document.forms.building_trade.elements;
-    for (i = 0, end = inputs.length; i < end; i++) {
-        input = inputs[i];
-        if (input.type === "submit" && input.value === "<- Transfer ->")
+    const inputs = document.forms.building_trade.elements;
+    for (let i = 0, end = inputs.length; i < end; i++) {
+        const input = inputs[i];
+        if (input.type === "submit" && input.value === "<- Transfer ->") {
             return input;
+        }
     }
     return null;
 }
@@ -121,18 +124,17 @@ function onTrackButtonClick() {
             [universe.key, buildingKey],
             onTrackingBuilding,
         );
-    } else Building.removeStorage(userloc, universe.key, onBuildingUntracked);
+    } else {
+        Building.removeStorage(userloc, universe.key, onBuildingUntracked);
+    }
 
     // Don't toggle or enable here.  We'll toggle when Chrome tells us the
-    // building is saved (it can fail if we're over quota) or removed.
+    // building is saved or removed.
 }
 
 function onTrackingBuilding(data) {
-    var buildingList, building, storeItems;
-
-    buildingList = data[universe.key];
-    storeItems = {};
-
+    const storeItems = {};
+    const buildingList = data[universe.key];
     if (buildingList) {
         // We already had a building list, check again if the building
         // is on it.  It shouldn't be, we wouldn't be executing this if
@@ -144,13 +146,17 @@ function onTrackingBuilding(data) {
             buildingList.push(userloc);
             storeItems[universe.key] = buildingList;
         }
-    } else
+    } else {
         // First building, woot
         storeItems[universe.key] = [userloc];
+    }
 
     if (data[buildingKey]) {
         // We already had a building? Weird. May have been another tab.
-        building = Building.createFromStorage(buildingKey, data[buildingKey]);
+        const building = Building.createFromStorage(
+            buildingKey,
+            data[buildingKey],
+        );
         updateBuilding(storeItems, building, onBuildingTracked);
     } else {
         // Get the current sector, finish when available.  The building
@@ -163,63 +169,47 @@ function onTrackingBuilding(data) {
 }
 
 function finishSaveBuilding(items, callback, data) {
-    var buildingId, info, building, sectorId;
-
-    sectorId = Sector.getId(data.sector);
+    const sectorId = Sector.getId(data.sector);
     if (sectorId === undefined) {
         // Oops, currently can't save without this.  How did this
         // happen?  XXX - also, should tell the user we failed somehow
         callback();
     } else {
-        building = new Building(userloc, sectorId);
+        const building = new Building(userloc, sectorId);
         updateBuilding(items, building, callback);
     }
 }
 
 function onBuildingTracked() {
-    var btn = document.getElementById("bookkeeper-track");
+    const btn = document.getElementById("bookkeeper-track");
     btn.disabled = false;
-    if (chrome.runtime.lastError)
-        alert(
-            "Cannot track more buildings\n" + chrome.runtime.lastError.message,
-        );
-    else btn.value = "Untrack";
+    if (chrome.runtime.lastError) {
+        const msg = `Cannot track more buildings: ${chrome.runtime.lastError.message}`;
+        alert(msg);
+    } else {
+        btn.value = "Untrack";
+    }
 }
 
 function onBuildingUntracked() {
-    var btn = document.getElementById("bookkeeper-track");
+    const btn = document.getElementById("bookkeeper-track");
     btn.disabled = false;
     btn.value = "Track";
 }
 
 function parsePage() {
-    var typeName,
-        typeId,
-        owner,
-        buying,
-        selling,
-        baseUpkeep,
-        baseProduction,
-        upkeep,
-        production,
-        ticksLeft,
-        s,
-        a,
-        trs,
-        tr,
-        credits,
-        freeSpace;
-
-    typeName = document
+    const typeName = document
         .evaluate("//h1", document, null, XPathResult.STRING_TYPE, null)
         .stringValue.trim();
-    typeId = Building.getTypeId(typeName);
+    const typeId = Building.getTypeId(typeName);
+    if (typeId === undefined) {
+        return null;
+    }
 
-    if (typeId === undefined) return null;
-    baseUpkeep = Building.getBaseUpkeep(typeId);
-    baseProduction = Building.getBaseProduction(typeId);
+    const baseUpkeep = Building.getBaseUpkeep(typeId);
+    const baseProduction = Building.getBaseProduction(typeId);
 
-    s = document
+    const s = document
         .evaluate(
             "./table/tbody/tr[position()=1]/td[position()=3]",
             document.forms.building_trade,
@@ -228,54 +218,57 @@ function parsePage() {
             null,
         )
         .stringValue.trim();
-    a = s.split("'", 2);
+    const a = s.split("'", 2);
+    if (a[1] !== "s " + typeName) {
+        return null;
+    }
 
-    if (a[1] !== "s " + typeName) return null;
-    owner = a[0];
+    const owner = a[0];
+    const buying = [];
+    const selling = [];
+    const upkeep = [];
+    const production = [];
+    const ticksLeft = [];
 
-    buying = [];
-    selling = [];
-    upkeep = [];
-    production = [];
-    ticksLeft = [];
-    trs = document.evaluate(
+    // Loop over each commodity row
+    const trs = document.evaluate(
         './table/tbody/tr[position()=2]/td[position()=3]/table/tbody/tr[starts-with(@id, "baserow")]',
         document.forms.building_trade,
         null,
         XPathResult.UNORDERED_NODE_ITERATOR_TYPE,
         null,
     );
-
-    // Loop over each commodity row
-
-    while ((tr = trs.iterateNext()) !== null) parseRow(tr);
+    let tr;
+    while ((tr = trs.iterateNext()) !== null) {
+        parseRow(tr);
+    }
 
     // XXX - get the free space here, for #49
-    freeSpace = document.evaluate(
+    let node = document.evaluate(
         '//td[contains(text(),"space")]',
         document.forms.building_trade,
         null,
         XPathResult.UNORDERED_NODE_ITERATOR_TYPE,
         null,
     );
-    freeSpace.iterateNext();
-    freeSpace = freeSpace.iterateNext();
-    freeSpace = parseInt(
-        freeSpace.nextElementSibling.textContent.replace(/t|,/g, ""),
+    node.iterateNext();
+    node = node.iterateNext();
+    const freeSpace = parseInt(
+        node.nextElementSibling.textContent.replace(/t|,/g, ""),
     );
 
     // Get credits
-    credits = document.evaluate(
+    node = document.evaluate(
         '//td[contains(text(),"credits")]',
         document.forms.building_trade,
         null,
         XPathResult.UNORDERED_NODE_ITERATOR_TYPE,
         null,
     );
-    credits.iterateNext();
-    credits = credits.iterateNext();
-    credits = parseInt(
-        credits.nextElementSibling.textContent.replace(/,/g, ""),
+    node.iterateNext();
+    node = node.iterateNext();
+    const credits = parseInt(
+        node.nextElementSibling.textContent.replace(/,/g, ""),
     );
 
     return {
@@ -294,30 +287,32 @@ function parsePage() {
     };
 
     function parseRow(tr) {
-        var cid, amt, m, bal, lim;
-
         // Id - We can get the commodity from the id of the row, from
         // the icon in column zero, or the name in column 1.  I Don't
         // think one of these is particularly better or safer, so I'll
         // go with the easiest.  If we fail parsing a row, we'll ignore
         // it but keep trying.
-
-        cid = parseInt(tr.id.substr(7)); // 7 == 'baserow'.length
-        if (!(cid > 0)) return;
+        const cid = parseInt(tr.id.substr(7)); // 7 == 'baserow'.length
+        if (!(cid > 0)) {
+            return;
+        }
 
         // Amount
-
-        amt = parseInt(tr.children[2].textContent.replace(/,/g, ""));
-        if (isNaN(amt)) return;
+        const amt = parseInt(tr.children[2].textContent.replace(/,/g, ""));
+        if (isNaN(amt)) {
+            return;
+        }
 
         // Balance (upkeep/production)
         // MOs show things like "-5 to -15" here.  We could be smarter
         // for those, and probably will soon to fully close #32, but for
         // now we'll just assume the higher value applies.
+        const m = tr.children[3].textContent;
+        if (!m) {
+            return;
+        }
 
-        m = tr.children[3].textContent;
-        if (!m) return;
-
+        let bal;
         if (typeId == 17) {
             // MO
             bal = parseInt(m.split(/ /g)[2]);
@@ -326,25 +321,31 @@ function parsePage() {
         }
 
         if (baseProduction[cid]) {
-            if (!(bal > 0))
+            if (!(bal > 0)) {
                 // What is this? :S
                 return;
+            }
 
             // Minimum
-            lim = parseInt(tr.children[4].textContent.replace(/,/g, ""));
-            if (isNaN(lim)) return;
+            const lim = parseInt(tr.children[4].textContent.replace(/,/g, ""));
+            if (isNaN(lim)) {
+                return;
+            }
 
             selling[cid] = amt > lim ? amt - lim : 0;
             production[cid] = bal;
         } else if (cid in baseUpkeep) {
-            if (!(bal < 0))
+            if (!(bal < 0)) {
                 // What is this? :S
                 return;
+            }
             bal = -bal;
 
             // Maximum
-            lim = parseInt(tr.children[5].textContent.replace(/,/g, ""));
-            if (isNaN(lim)) return;
+            const lim = parseInt(tr.children[5].textContent.replace(/,/g, ""));
+            if (isNaN(lim)) {
+                return;
+            }
 
             buying[cid] = amt < lim ? lim - amt : 0;
             upkeep[cid] = bal;
@@ -357,9 +358,7 @@ function parsePage() {
 // building.
 
 function updateBuilding(storeItems, building, callback) {
-    var level, abnormal;
-
-    level = infallibleLevelEstimator(
+    const level = infallibleLevelEstimator(
         pageData.baseUpkeep,
         pageData.baseProduction,
         pageData.upkeep,
@@ -378,8 +377,8 @@ function updateBuilding(storeItems, building, callback) {
     if (Building.getTypeShortName(building.typeId) === "TO") {
         building.setPSB(true);
         building.level = 0;
-        for (var key in pageData.buyAtPrices) {
-            let id = parseInt(key);
+        for (const key in pageData.buyAtPrices) {
+            const id = parseInt(key);
             building.amount[id] = pageData.amount[key];
             building.buyAtPrices[id] = pageData.buyAtPrices[key];
             building.sellAtPrices[id] = pageData.sellAtPrices[key];
@@ -421,7 +420,7 @@ function updateBuilding(storeItems, building, callback) {
                 document.getElementById("bookkeeper-grid").value,
             );
 
-            let upkeepMO = {
+            const upkeepMO = {
                 2: Math.min(15, 5 + building.level),
                 16: Math.min(15, 5 + building.level),
                 19: Math.max(
@@ -430,7 +429,7 @@ function updateBuilding(storeItems, building, callback) {
                 ),
             };
 
-            let cidlist = [2, 16, 19],
+            const cidlist = [2, 16, 19],
                 upklist = [],
                 ticksLeft = [];
             cidlist.forEach(function (cid) {
@@ -461,7 +460,7 @@ function updateBuilding(storeItems, building, callback) {
             })
         );
     }
-}
+} // end of updateBuilding()
 
 function infallibleLevelEstimator(
     baseUpkeep,
@@ -469,7 +468,7 @@ function infallibleLevelEstimator(
     seenUpkeep,
     seenProduction,
 ) {
-    var cid, base, factor, seen;
+    let cid, base, factor, seen;
 
     // Find the best commodity to test on.  See devnotes for the rationale
     // behind this code.
@@ -491,10 +490,9 @@ function infallibleLevelEstimator(
     // Given a dictionary `dict` of commodity ids to values, return the id
     // of the commodity with the largest value.
     function best(dict) {
-        var id,
-            result,
+        let result,
             max = -Infinity;
-        for (id in dict) {
+        for (const id in dict) {
             if (dict[id] > max) {
                 result = id;
                 max = dict[id];
@@ -506,15 +504,21 @@ function infallibleLevelEstimator(
 
 function overflowGuard() {
     // Lets user know if and when the building overflows.
-    let perTick = 0,
-        L;
+    let lim;
+    if (pageData.upkeep.length < pageData.production.length) {
+        lim = pageData.production.length;
+    } else {
+        lim = pageData.upkeep.length;
+    }
 
-    pageData.upkeep.length < pageData.production.length
-        ? (L = pageData.production.length)
-        : (L = pageData.upkeep.length);
-    for (var i = 0; i < L; i++) {
-        if (pageData.upkeep[i]) perTick -= pageData.upkeep[i];
-        if (pageData.production[i]) perTick += pageData.production[i];
+    let perTick = 0;
+    for (let i = 0; i < lim; i++) {
+        if (pageData.upkeep[i]) {
+            perTick -= pageData.upkeep[i];
+        }
+        if (pageData.production[i]) {
+            perTick += pageData.production[i];
+        }
     }
 
     if (pageData.freeSpace < pageData.ticksLeft * perTick) {
@@ -530,7 +534,7 @@ function overflowGuard() {
 }
 
 function buildMODOM(building) {
-    let creditsTR = (a = document
+    const creditsTR = document
         .evaluate(
             './table/tbody/tr[position()=2]/td[position()=3]/table/tbody/tr[contains(td,"credits")]/..',
             document.forms.building_trade,
@@ -538,8 +542,8 @@ function buildMODOM(building) {
             XPathResult.UNORDERED_NODE_ITERATOR_TYPE,
             null,
         )
-        .iterateNext());
-    let tr = document.createElement("tr");
+        .iterateNext();
+    const tr = document.createElement("tr");
     let td = document.createElement("td");
     td.setAttribute("colspan", "4");
     td.textContent = "Grid strength";

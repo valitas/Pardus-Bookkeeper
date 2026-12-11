@@ -3,6 +3,8 @@
 // tag etc.  And it runs in the extension's context, so it has access to all
 // chrome.* APIs.
 
+"use strict";
+
 document.addEventListener( 'DOMContentLoaded', onDOM, false );
 
 // End of script execution.

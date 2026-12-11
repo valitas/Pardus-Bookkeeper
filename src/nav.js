@@ -1,8 +1,10 @@
 // This is a content script, it runs on main.php.
-
+//
 // Note that this is self-contained, it doesn't include any other script; nav is
 // a page that needs to load fast so we try to keep this as small as it can be.
 // Any heavy-lifting is sent to the extension's background page if possible.
+
+"use strict";
 
 const COORDS_RX = /\[(\d+),(\d+)\]/;
 
@@ -254,21 +256,24 @@ function addSkittles(cached) {
     }
 
     // Check if our cargo has anything the buildings want.
-    let cargo = document.getElementById("tableCargoRes"),
-        cargoCommMatch = false;
-    // XXX this caused an error when cargo was undefined. How did that happen?
-    cargo = cargo.getElementsByTagName("td");
+    const cargoTable = document.getElementById("tableCargoRes");
+    if (cargoTable) {
+        const cargo = cargoTable.getElementsByTagName("td");
+        let cargoCommMatch = false;
 
-    for (var i = 0; i < cargo.length; i++) {
-        if (cached.buying[parseInt(cargo[i].id.split(/Res/)[1])]) {
-            cargoCommMatch = true;
-            break; //one match'll do.
+        for (var i = 0; i < cargo.length; i++) {
+            if (cached.buying[parseInt(cargo[i].id.split(/Res/)[1])]) {
+                cargoCommMatch = true;
+                break; //one match'll do.
+            }
+        }
+        // If we have cargo for that building, let it know on nav.
+        if (cargoCommMatch) {
+            elt.classList.add("bluecirc");
         }
     }
-    // If we have cargo for that building, let it know on nav.
-    if (cargoCommMatch) {
-        elt.classList.add("bluecirc");
-    }
+    // else the user clicked on use drugs or use bots, and the game hid the
+    // cargo items to present the form. so just move on.
 
     elt.textContent = cached.ticks;
     cached.td.appendChild(elt);

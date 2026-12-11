@@ -66,56 +66,51 @@ function clickAuto(Options, evt) {
 // Lift all the data we can lift from this page.
 
 function parsePage() {
-    var s, m, r, as, a;
+  let r = {};
 
-    r = {};
-
-    // Get the building type
-
-    s = document
-        .evaluate(
-            "//h1",
-            document,
-            null,
-            XPathResult.FIRST_ORDERED_NODE_TYPE,
-            null,
-        )
-        .singleNodeValue.textContent.trim();
-    r.typeId = Building.getTypeId(s);
-    if (r.typeId === undefined) return null;
-
-    // Get ticks left
-
-    s = document.evaluate(
-        '//td[h1]/b[starts-with(text(),"Upkeep stock will last for:")]',
-        document,
-        null,
-        XPathResult.FIRST_ORDERED_NODE_TYPE,
-        null,
-    ).singleNodeValue.textContent;
-    m = /: (\d+) production round/.exec(s);
-    if (!m) return null;
-    r.ticksLeft = parseInt(m[1]);
-
-    as = document.evaluate(
-        './/a[starts-with(@href,"javascript:useMax(")]',
-        document.forms.building_man,
-        null,
-        XPathResult.UNORDERED_NODE_ITERATOR_TYPE,
-        null,
-    );
-    r.comm = [];
-    r.ship = [];
-    r.stock = [];
-    while ((a = as.iterateNext()) != null) {
-        m = /^javascript:useMax\('(ship|comm|stock)', (\d+), (\d+)/.exec(
-            a.getAttribute("href"),
-        );
-        if (!m) continue;
-        r[m[1]][parseInt(m[2])] = parseInt(m[3]);
+  const td = document.evaluate('//table//td[h1]',
+    document, null, XPathResult.ANY_UNORDERED_NODE_TYPE, null).singleNodeValue;
+  if (td) {
+    const h1 = document.evaluate("h1",
+      td, null, XPathResult.ANY_UNORDERED_NODE_TYPE, null).singleNodeValue;
+    if (h1) {
+      const title = h1.textContent.trim();
+      r.typeId = Building.getTypeId(title);
+      if (r.typeId !== undefined) {
+        const stockLeftElement = document.evaluate(
+          'b[starts-with(text(),"Upkeep stock will last for:")]',
+          td, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+        if (stockLeftElement) {
+          const m = /: (\d+) production round/.exec(stockLeftElement.textContent);
+          if (m) {
+            r.ticksLeft = parseInt(m[1]);
+            if (r.ticksLeft >= 0) {
+              const aa = document.evaluate(
+                '//a[starts-with(@href,"javascript:useMax(")]',
+                document.forms.building_man, null,
+                XPathResult.UNORDERED_NODE_ITERATOR_TYPE, null);
+              r.comm = [];
+              r.ship = [];
+              r.stock = [];
+              let a;
+              while ((a = aa.iterateNext()) !== null) {
+                const m = /^javascript:useMax\('(ship|comm|stock)', (\d+), (\d+)/.
+                  exec(a.getAttribute("href"));
+                if (!m)
+                  continue;
+                r[m[1]][parseInt(m[2])] = parseInt(m[3]);
+              }
+              console.log('parsed building maagement page', r)
+              return r;
+            }
+          }
+        }
+      }
     }
+  }
 
-    return r;
+  console.warn("couldn't parse building management page");
+  return null;
 }
 
 function onBuildingData(data) {
