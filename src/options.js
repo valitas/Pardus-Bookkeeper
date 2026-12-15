@@ -9,26 +9,32 @@ function onDOMContentLoaded() {
 
 	clear_button.addEventListener( 'click', onClearClick, false );
 
-	if ( typeof chrome.storage.sync.getBytesInUse === 'function' ||
-	     typeof chrome.storage.sync.MAX_ITEMS === 'number' ||
-	     typeof chrome.storage.sync.QUOTA_BYTES === 'number' ) {
+	if (typeof chrome.storage.sync.getBytesInUse === 'function' ||
+	    typeof chrome.storage.sync.MAX_ITEMS === 'number' ||
+	    typeof chrome.storage.sync.QUOTA_BYTES === 'number') {
 		beginUsageDisplayChore();
 	}
 	else {
 		// Else we're on Firefox or something else that doesn't support
 		// Chrome's full storage API.  We won't even try, let's just
 		// hide the whole thing.
-		document.getElementById( 'bookkeeper-storage-gauge' ).
-			parentElement.remove();
+		document.getElementById( 'bookkeeper-storage-gauge' ).parentElement.remove();
 	}
 
-	var IDLIST = ['bookkeeper-enableAutoKey', 'bookkeeper-autoKey', 'bookkeeper-enablePSB', 'bookkeeper-OenableOwnBuildings', 'bookkeeper-AenableOwnBuildings', 'bookkeeper-PenableOwnBuildings'];
+    var IDLIST = [
+        'bookkeeper-enableAutoKey',
+        'bookkeeper-autoKey',
+        'bookkeeper-enablePSB',
+        'bookkeeper-OenableOwnBuildings',
+        'bookkeeper-AenableOwnBuildings',
+        'bookkeeper-PenableOwnBuildings'
+    ];
 
 	//wiring
 	wire( 'bookkeeper-enableAutoKey', 'bookkeeper-autoKey' );
 
 	chrome.storage.sync.get( 'BookkeeperOptions', setupOptions );
-	
+
 	IDLIST.forEach( changeSave );
 }
 
@@ -47,7 +53,7 @@ function onItems( items ) {
 		'P' : 0,
 		'B' : 0
 	};
-	
+
 	for ( var key in items ) {
 		switch( key[0] ) {
 			case 'O': count[ key[0] ] += 1; break;
@@ -56,8 +62,8 @@ function onItems( items ) {
 			default: count[ 'B' ] += 1;
 		}
 	}
-	
-	['O','A','P'].forEach( updateClearButtons.bind( null, items, count ) ); 
+
+	['O','A','P'].forEach( updateClearButtons.bind( null, items, count ) );
 
 	chrome.storage.sync.getBytesInUse(null,
 					  onKnownBytesInUse.bind(null, count));
@@ -75,29 +81,38 @@ function clearUni( items ) {
 	// function clears the universe specific data. They all start with ukey. No confirmation because of all the faff below.
 	for ( var key in items ) {
 		if( key[0] === this.id.split(/-/)[3] ) {
-			chrome.storage.sync.remove( key ); 
+			chrome.storage.sync.remove( key );
 		}
 	}
 	this.remove();
 }
 
-function onKnownBytesInUse( item_count, bytes ) {
-	var usage_span = document.getElementById( 'bookkeeper-item-usage' ),
-	    quota_span = document.getElementById( 'bookkeeper-item-quota' ),
-	    byte_usage_span = document.getElementById( 'bookkeeper-byte-usage' ),
-	    byte_quota_span = document.getElementById( 'bookkeeper-byte-quota' ),
-	    gauge = document.getElementById( 'bookkeeper-storage-gauge' ),
-	    item_quota = chrome.storage.sync.MAX_ITEMS,
-	    byte_quota = chrome.storage.sync.QUOTA_BYTES;
+function intOrDefault(n, d) {
+    const i = parseInt(n);
+    return isNaN(i) ? d : i;
+}
 
-	usage_span.textContent = item_count[ 'item_count' ];;
+function onKnownBytesInUse( item_count, bytes ) {
+    const usage_span = document.getElementById('bookkeeper-item-usage'),
+        quota_span = document.getElementById('bookkeeper-item-quota'),
+        byte_usage_span = document.getElementById('bookkeeper-byte-usage'),
+        byte_quota_span = document.getElementById('bookkeeper-byte-quota'),
+        gauge = document.getElementById('bookkeeper-storage-gauge');
+
+    // These constants are only available in Chrome's storage object.
+    // Firefox hardcodes values, documented in
+    // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/sync#storage_quotas_for_sync_data
+    const item_quota = intOrDefault(chrome.storage.sync.MAX_ITEMS, 512),
+        byte_quota = intOrDefault(chrome.storage.sync.QUOTA_BYTES, 102400);
+
+	usage_span.textContent = item_count[ 'item_count' ];
 	quota_span.textContent = item_quota;
 	byte_usage_span.textContent = bytes;
 	byte_quota_span.textContent = byte_quota;
 
 	// Let the gauge show the direst of these two
 	gauge.value = Math.max( item_count[ 'item_count' ] / item_quota, bytes / byte_quota );
-	
+
 	// Updating universe specific storage spans
 	document.getElementById('bookkeeper-storage-orion').style.width = ( 100 * item_count[ 'O' ] / item_count[ 'item_count' ] ) + '%';
 	document.getElementById('bookkeeper-storage-artemis').style.width = ( 100 * item_count[ 'A' ] / item_count[ 'item_count' ] ) + '%';
@@ -159,28 +174,28 @@ function saveOptions() {
 	let Options = {};
 	Options[ 'enablePSB' ] = document.getElementById( 'bookkeeper-enablePSB' ).checked;
 	Options[ 'enableAutoKey' ] = document.getElementById( 'bookkeeper-enableAutoKey' ).checked;
-	
+
 	let unis = ['O','A','P'];
 	for ( let i = 0; i < unis.length; i++ ) {
 		Options[ unis[i] + 'enableOwnBuildings' ] = document.getElementById( 'bookkeeper-'+ unis[i] + 'enableOwnBuildings' ).checked;
 	}
-	
+
 	Options[ 'autoKey' ] = document.getElementById( 'bookkeeper-autoKey' ).value.charCodeAt(0);
 	let toSave = {};
 	toSave[ 'BookkeeperOptions' ] = Options;
 	chrome.storage.sync.set( toSave );
 }
 
-function setupOptions( Options ) {
-	Options = Options[ 'BookkeeperOptions' ];
-	if ( Object.keys( Options ).length === 0 ) {
-		saveOptions();
-	} else {
-		for (var key in Options) {
-			if ( typeof Options[ key ] === "boolean" ) {
-				document.getElementById( 'bookkeeper-' + key ).checked = Options[ key ];
-			}
-		}
-		document.getElementById( 'bookkeeper-autoKey' ).disabled = !document.getElementById( 'bookkeeper-enableAutoKey' ).checked;
-	}
+function setupOptions(options) {
+    options = options['BookkeeperOptions'];
+    if (Object.keys(options).length === 0) {
+        saveOptions();
+    } else {
+        for (var key in options) {
+            if (typeof options[ key ] === "boolean") {
+                document.getElementById( 'bookkeeper-' + key ).checked = options[ key ];
+            }
+        }
+        document.getElementById('bookkeeper-autoKey' ).disabled = !document.getElementById('bookkeeper-enableAutoKey').checked;
+    }
 }

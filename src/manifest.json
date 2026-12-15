@@ -8,8 +8,7 @@
       "64": "icons/64.png"
     },
     "default_title": "Pardus Bookkeeper",
-    "default_popup": "popup.html",
-    "browser_style": true
+    "default_popup": "popup.html"
   },
   "background": {
     "service_worker": "background.js"

@@ -29,21 +29,26 @@ async function onInstall(details) {
     }
 
     if (details.reason === "update") {
-        let maj, min, patch;
+        let major, minor;
         {
-            const v = details.previousVersion.split(".").map(parseInt);
-            while (v.length < 3) {
-                v.push(0);
+            // Has to deal with things like "2.4resigned1", the Firefox store
+            // added those.
+            const m = details.previousVersion.match(/^(\d+)(?:\.(\d+))?/);
+            if (m) {
+                major = parseInt(m[1]);
+                minor = m[2] === undefined ? 0 : parseInt(m[2]);
             }
-            maj = v[0];
-            min = v[1];
-            patch = v[2];
+            else {
+                // unreadable, we'll reset config to be safe.
+                major = 0;
+            }
         }
 
-        if (maj < 2 || (maj === 2 && min < 1)) {
-            // This would be a Bookkeeper installation from like 2019, maybe
-            // earlier, that is suddenly being upgraded to the current version
-            // in 2025. I am positive that this never is going to happen.
+        if (!(major > 2 || (major === 2 && minor >= 1))) {
+            // Earlier than 2.1. This would be a Bookkeeper installation from
+            // like 2019, maybe earlier, that is suddenly being upgraded to the
+            // current version in 2026. I am positive that this never is going
+            // to happen.
             console.warn(
                 `Bookkeeper version ${details.previousVersion} is ancient and not supported anymore. Resetting the configuration. Apologies to the user, they will have to track their buildings again.`,
             );

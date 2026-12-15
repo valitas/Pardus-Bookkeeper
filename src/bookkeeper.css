@@ -279,27 +279,3 @@ span.bookkeeper-slider.bookkeeper-round {
 span.bookkeeper-slider.bookkeeper-round:before {
     border-radius: 50%;
 }
-
-/* Firefox workarounds, see dev notes. */
-
-@supports (-moz-appearance: none) {
-    div.bookkeeper-overview > table {
-        background: url("https://static.pardus.at/img/stdhq/bg.gif");
-    }
-    #bookkeeper-overlay {
-        background: url("https://static.pardus.at/img/stdhq/bgoutspace1.gif");
-    }
-    div#bookkeeper-quick-buttons {
-        background: url("https://static.pardus.at/img/stdhq/bg.gif");
-    }
-}
-
-@supports (not ((width: min-content) and (width: max-content))) and
-    (width: -moz-min-content) and (width: -moz-max-content) {
-    div.bookkeeper-overview {
-        width: -moz-min-content;
-    }
-    div.bookkeeper-overview > table {
-        width: -moz-max-content;
-    }
-}

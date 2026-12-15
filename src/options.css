@@ -1,7 +1,5 @@
-/* -*- css-indent-offset: 8; indent-tabs-mode: t -*- */
-
 body {
-  min-width: 440px;
+    min-width: 440px;
 }
 
 body > section {
@@ -11,7 +9,7 @@ body > section:first-child {
 	padding-top: inherit;
 }
 
-button#bookkeeper-clear-button, button#bookkeeper-clear-button-O, 
+button#bookkeeper-clear-button, button#bookkeeper-clear-button-O,
  button#bookkeeper-clear-button-A, button#bookkeeper-clear-button-P {
 	background-color: #00a;
 	background-image: linear-gradient(#b80000, #b80000 38%, #850000);
@@ -62,19 +60,19 @@ progress#bookkeeper-storage-gauge {
 span.orion {
 	background-color : green;
 	height: 12px;
-	display: inline-block;  
+	display: inline-block;
 }
 
 span.artemis {
 	background-color : blue;
 	height: 12px;
-	display: inline-block;  
+	display: inline-block;
 }
 
 span.pegasus {
 	background-color : rgb( 234, 191, 60 );
 	height: 12px;
-	display: inline-block;  
+	display: inline-block;
 }
 
 span.total {
