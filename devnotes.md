@@ -4,6 +4,73 @@ Starting this document so we can move lengthy comments from the source files,
 explaining some decision or gotcha or whatever, to this document instead.  Keep
 the sources leaner.
 
+## Portability notes
+
+Bookkeeper was created as a Chrome extension, and to this day Chrome is the
+primary target platform. It has been made to work on Firefox because, in 2015 or
+so, Mozilla dropped its XUL/XPCOM/whatever nonsense, and copied Chrome's
+extension API quite closely, to the point it was possible for an extension to
+run on both browsers, if crafted carefully.
+
+Fast forward to 2026, to my enduring annoyance, Chrome and Mozilla APIs not only
+have not converged, they have diverged enough that it's no longer possible for
+the exact same codebase to run in both browsers.
+
+I decided I don't want runtime checks to conditionally choose implementations. I
+just don't want polyfills in a Chrome extension checking whether it's running on
+Firefox, and vice versa. The check itself is overhead, and it imports lots of
+code that end up not being used. And that's if it's even possible: there are
+parts of the Manifest that just seem irreconcilable.
+
+So instead there is a `firefox` branch of the source tree in Git. The master
+branch is the Chrome version, and the `firefox` branch tracks it, and holds the
+specifics for Firefox.
+
+When fixing bugs or implementing new features, I suggest do it in Chrome first,
+test it, and then merge the changes into the Firefox branch, preserving the bits
+that need to stay different. These are as follows.
+
+### Manifest
+
+The `minimum_chrome_version` key is only in the Chrome branch.
+
+The `browser_specific_settings` key is only in the Firefox branch.
+
+There is no `browser_style` in Firefox's `action`.
+
+The `background` key is different for each, see below.
+
+### Background service
+
+In Chrome, we use a background service, which is a web worker. It requires the
+`Building` class defined in `building.js`, so this file is loaded using the
+Chrome-specific API call `importScripts()`.
+
+In Firefox, we have to use a background page instead. This loads both
+`building.js` and `background.js` as conventional scripts.
+
+### CSS URLs
+
+In Chrome, we use scheme-relative URLs to background images in the Pardus
+server. This is so that the file is loaded using whichever protocol the user is
+playing over, HTTP or HTTPS.
+
+In Firefox, CSS `url()` is resolved relative to the extension, not the page, so
+that doesn't work. We have to use absolute URLs, and we link to the secure
+Pardus website because, otherwise, if the user is playing over HTTPS, there'll
+be lots of warnings about _"Loading mixed (insecure) display content"_ in the
+console.
+
+All this means that, if the user plays in Firefox, and not over HTTPS, Bookie
+will (slightly wastefully) load a couple gifs from the secure site, that's all.
+
+### CSS tweaks
+
+In Firefox, we use only 1px top padding in the nav screen skittles. I find that,
+otherwise, the numbers look off-center.
+
+The options page in Firefox needs more explicit styles to not look extra ugly.
+
 ## Building level estimation
 
 Building production may be affected by...
@@ -108,22 +175,3 @@ awkward.
 So.  When using or implementing objects that operate on integer-keyed
 dictionaries, do try to note which representation is used.  See comments on
 methods of `Building`, for example.  And prefer arrays if you can choose.
-
-## Firefox CSS workarounds
-
-We detect Firefox in stylesheets by its support of `-moz-appearance`.  It's a
-bit dirty because that is not actually the "feature" we're trying to detect, but
-I currently know no better way around this.  The thing is: in Firefox, URLs in
-our stylesheets are resolved relative to the extension's root, as opposed to the
-page they're injected on in Chrome.  So, in Firefox, we use absolute URLs.  And
-we link to the secure Pardus website because, otherwise, if the user is playing
-over HTTPS, there'll be lots of warnings about _"Loading mixed (insecure)
-display content"_ in the console.
-
-So all this means that, if the user plays in Firefox, and not over HTTPS, Bookie
-will (slightly wastefully) load a couple gifs from the secure site, that's all.
-
-Additionally, we currently have a second `@supports` query to deal with current
-Firefox's lack of unprefixed `min-content` and `max-content` in width rules.
-That one is proper use of `@supports`, and when Firefox supports the unprefixed
-keywords we'll just remove it.

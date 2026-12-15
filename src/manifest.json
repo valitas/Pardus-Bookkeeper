@@ -8,11 +8,16 @@
       "64": "icons/64.png"
     },
     "default_title": "Pardus Bookkeeper",
-    "default_popup": "popup.html",
-    "browser_style": true
+    "default_popup": "popup.html"
   },
   "background": {
-    "service_worker": "background.js"
+    "page": "background.html"
+  },
+  "browser_specific_settings": {
+      "gecko": {
+          "id": "{47ae433e-161e-4c83-9cc0-12b3bc94e05b}",
+          "strict_min_version": "140.0"
+      }
   },
   "content_scripts": [
     {
@@ -111,7 +116,6 @@
     "512": "icons/512.png"
   },
   "manifest_version": 3,
-  "minimum_chrome_version": "88",
   "name": "Pardus Bookkeeper",
   "options_ui": {
     "page": "options.html"

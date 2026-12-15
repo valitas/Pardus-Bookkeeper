@@ -100,7 +100,6 @@ function parsePage() {
                   continue;
                 r[m[1]][parseInt(m[2])] = parseInt(m[3]);
               }
-              console.log('parsed building maagement page', r)
               return r;
             }
           }
