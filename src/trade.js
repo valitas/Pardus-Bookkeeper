@@ -83,10 +83,9 @@ function onBuildingData(data) {
 }
 
 function addButton(name, listener) {
-    const transferButton = findTransferButton();
-
     //Adds button below the quickbuttons.
     //Initially there were two, I decided a single track/untrack button was more elegant.
+
     const new_button = document.createElement("input");
     new_button.id = "bookkeeper-track";
     new_button.setAttribute(
@@ -96,22 +95,11 @@ function addButton(name, listener) {
     new_button.setAttribute("type", "button");
     new_button.setAttribute("value", name);
     new_button.addEventListener("click", listener);
-    transferButton.parentNode.appendChild(document.createElement("br"));
-    transferButton.parentNode.appendChild(document.createElement("br"));
-    transferButton.parentNode.appendChild(new_button);
-}
 
-// Function finds the transfer button since Pardus sadly gave it neither ID nor
-// name, so we have to check all input elements for the value '<- Transfer ->'
-function findTransferButton() {
-    const inputs = document.forms.building_trade.elements;
-    for (let i = 0, end = inputs.length; i < end; i++) {
-        const input = inputs[i];
-        if (input.type === "submit" && input.value === "<- Transfer ->") {
-            return input;
-        }
-    }
-    return null;
+    const qbdiv = document.getElementById('quickButtons');
+    qbdiv.appendChild(document.createElement("br"));
+    qbdiv.appendChild(document.createElement("br"));
+    qbdiv.appendChild(new_button);
 }
 
 function onTrackButtonClick() {
@@ -522,14 +510,17 @@ function overflowGuard() {
     }
 
     if (pageData.freeSpace < pageData.ticksLeft * perTick) {
-        let div = document.createElement("div");
-        let transferButton = findTransferButton();
-        transferButton.parentNode.appendChild(document.createElement("br"));
+        const div = document.createElement("div");
         div.textContent =
             "Overflows in " +
             (Math.floor(pageData.freeSpace / perTick) + 1) +
             " ticks.";
-        transferButton.parentNode.appendChild(div);
+        div.style.fontWeight = 'bold';
+        div.style.color = 'red';
+        const qbdiv = document.getElementById('quickButtons');
+        qbdiv.appendChild(document.createElement("br"));
+        qbdiv.appendChild(document.createElement("br"));
+        qbdiv.appendChild(div);
     }
 }
 
