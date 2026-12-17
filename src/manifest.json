@@ -121,7 +121,7 @@
     "page": "options.html"
   },
   "permissions": ["notifications", "scripting", "storage"],
-  "version": "4",
+  "version": "4.1",
   "web_accessible_resources": [
     {
       "resources": [
